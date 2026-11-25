@@ -1,0 +1,49 @@
+# ========================================
+# 堤防工程文档管理系统 - 应用配置文件
+# ========================================
+
+# 服务器配置
+server:
+  port: 8084  # 服务端口号，系统运行在8084端口
+
+# Spring框架相关配置
+spring:
+  # 数据源配置（MySQL数据库连接信息）
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver  # MySQL 8.x 驱动类
+    url: jdbc:mysql://localhost:3306/dike_doc_db?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai  # 数据库连接地址
+    username: root      # 数据库用户名
+    password: 123456    # 数据库密码
+
+  # 文件上传配置
+  servlet:
+    multipart:
+      max-file-size: 50MB       # 单个文件最大上传大小为50MB
+      max-request-size: 50MB    # 单次请求最大上传大小为50MB
+
+  # Jackson JSON序列化配置
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss  # 日期格式化格式
+    time-zone: Asia/Shanghai            # 时区设置为东八区（中国标准时间）
+
+# MyBatis持久层框架配置
+mybatis:
+  mapper-locations: classpath:mapper/*.xml          # Mapper XML文件扫描路径
+  type-aliases-package: com.dike.doc.entity         # 实体类别名包路径，可在XML中直接使用类名
+  configuration:
+    map-underscore-to-camel-case: true              # 开启下划线转驼峰命名映射（如 user_name -> userName）
+
+# PageHelper分页插件配置
+pagehelper:
+  helper-dialect: mysql    # 分页数据库方言为MySQL
+  reasonable: true         # 分页合理化：页码<=0时查询第一页，页码>=总页数时查询最后一页
+
+# 文件上传存储路径配置
+file:
+  upload:
+    path: ${user.dir}/  # 文件上传后的物理存储目录
+
+# JWT令牌配置（用于用户身份认证）
+jwt:
+  secret: dikeDocManagementSystem2025SecretKey  # JWT签名密钥
+  expiration: 86400000                           # JWT令牌有效期，单位毫秒（86400000ms = 24小时）

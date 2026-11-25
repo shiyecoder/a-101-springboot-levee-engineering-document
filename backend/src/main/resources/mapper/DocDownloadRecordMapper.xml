@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dike.doc.mapper.DocDownloadRecordMapper">
+
+    <resultMap id="downloadRecordMap" type="com.dike.doc.entity.DocDownloadRecord">
+        <id property="id" column="id"/>
+        <result property="docId" column="doc_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="ip" column="ip"/>
+        <result property="createTime" column="create_time"/>
+        <result property="docTitle" column="doc_title"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="riverBasin" column="river_basin"/>
+        <result property="fileType" column="file_type"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="projectName" column="project_name"/>
+    </resultMap>
+
+    <sql id="selectWithJoins">
+        SELECT
+            r.id, r.doc_id, r.user_id, r.username, r.ip, r.create_time,
+            d.doc_title, d.river_basin, d.file_type, d.file_size,
+            c.category_name,
+            p.project_name
+        FROM doc_download_record r
+        LEFT JOIN doc_info d ON r.doc_id = d.id
+        LEFT JOIN doc_category c ON d.category_id = c.id
+        LEFT JOIN dike_project p ON d.project_id = p.id
+    </sql>
+
+    <insert id="insert" parameterType="com.dike.doc.entity.DocDownloadRecord"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO doc_download_record (doc_id, user_id, username, ip, create_time)
+        VALUES (#{docId}, #{userId}, #{username}, #{ip}, NOW())
+    </insert>
+
+    <select id="findByUserId" resultMap="downloadRecordMap">
+        <include refid="selectWithJoins"/>
+        WHERE r.user_id = #{userId}
+        <if test="docTitle != null and docTitle != ''">
+            AND d.doc_title LIKE CONCAT('%', #{docTitle}, '%')
+        </if>
+        ORDER BY r.create_time DESC
+    </select>
+
+    <select id="findRecentByUser" resultMap="downloadRecordMap">
+        <include refid="selectWithJoins"/>
+        WHERE r.user_id = #{userId}
+        ORDER BY r.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countByUserId" resultType="int">
+        SELECT COUNT(*) FROM doc_download_record WHERE user_id = #{userId}
+    </select>
+
+    <select id="countDistinctDocByUserId" resultType="int">
+        SELECT COUNT(DISTINCT doc_id) FROM doc_download_record WHERE user_id = #{userId}
+    </select>
+
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM doc_download_record
+    </select>
+
+    <select id="countDistinctRiverBasin" resultType="int">
+        SELECT COUNT(DISTINCT river_basin)
+        FROM dike_project
+        WHERE river_basin IS NOT NULL AND river_basin != ''
+    </select>
+
+    <select id="findHotDocs" resultType="java.util.Map">
+        SELECT
+            d.id            AS docId,
+            d.doc_title     AS docTitle,
+            d.file_type     AS fileType,
+            d.river_basin   AS riverBasin,
+            c.category_name AS categoryName,
+            d.download_count AS downloadCount
+        FROM doc_info d
+        LEFT JOIN doc_category c ON d.category_id = c.id
+        WHERE d.audit_status = 1
+        ORDER BY d.download_count DESC, d.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

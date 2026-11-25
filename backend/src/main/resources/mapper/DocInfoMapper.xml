@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 文档信息 Mapper XML 配置文件 -->
+<!-- 该文件定义了文档信息表(doc_info)的所有SQL操作，包含多维度统计查询 -->
+<mapper namespace="com.dike.doc.mapper.DocInfoMapper">
+
+    <!-- 文档信息结果映射（包含关联表信息） -->
+    <resultMap id="docInfoResultMap" type="com.dike.doc.entity.DocInfo">
+        <id property="id" column="id"/>
+        <result property="docTitle" column="doc_title"/>
+        <result property="description" column="description"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="riverBasin" column="river_basin"/>
+        <result property="keywords" column="keywords"/>
+        <result property="fileName" column="file_name"/>
+        <result property="filePath" column="file_path"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="fileType" column="file_type"/>
+        <result property="downloadCount" column="download_count"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="auditRemark" column="audit_remark"/>
+        <result property="auditBy" column="audit_by"/>
+        <result property="auditTime" column="audit_time"/>
+        <result property="uploadBy" column="upload_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="embedding" column="embedding"/>
+        <!-- 关联查询字段 -->
+        <result property="categoryName" column="category_name"/>
+        <result property="projectName" column="project_name"/>
+        <result property="uploadByName" column="upload_by_name"/>
+    </resultMap>
+
+    <!-- 公共查询列（包含关联表字段） -->
+    <sql id="selectDocWithJoins">
+        SELECT
+            d.id, d.doc_title, d.description, d.category_id, d.project_id,
+            d.river_basin, d.keywords,
+            d.file_name, d.file_path, d.file_size, d.file_type,
+            d.download_count, d.audit_status, d.audit_remark,
+            d.audit_by, d.audit_time, d.upload_by,
+            d.create_time, d.update_time,
+            c.category_name,
+            p.project_name,
+            u.real_name AS upload_by_name
+        FROM doc_info d
+        LEFT JOIN doc_category c ON d.category_id = c.id
+        LEFT JOIN dike_project p ON d.project_id = p.id
+        LEFT JOIN sys_user u ON d.upload_by = u.id
+    </sql>
+
+    <!-- 根据ID查询文档详细信息（关联分类、项目、上传者） -->
+    <select id="findById" parameterType="java.lang.Long" resultMap="docInfoResultMap">
+        <include refid="selectDocWithJoins"/>
+        WHERE d.id = #{id}
+    </select>
+
+    <!-- 条件查询文档列表（支持多条件组合筛选） -->
+    <select id="findList" resultMap="docInfoResultMap">
+        <include refid="selectDocWithJoins"/>
+        <where>
+            <!-- 按文档标题模糊查询 -->
+            <if test="docTitle != null and docTitle != ''">
+                AND d.doc_title LIKE CONCAT('%', #{docTitle}, '%')
+            </if>
+            <!-- 按分类ID精确查询 -->
+            <if test="categoryId != null">
+                AND d.category_id = #{categoryId}
+            </if>
+            <!-- 按项目ID精确查询 -->
+            <if test="projectId != null">
+                AND d.project_id = #{projectId}
+            </if>
+            <!-- 按审核状态精确查询（0-待审核 1-通过 2-不通过） -->
+            <if test="auditStatus != null">
+                AND d.audit_status = #{auditStatus}
+            </if>
+            <!-- 按所属流域精确查询（通过关联项目表） -->
+            <if test="riverBasin != null and riverBasin != ''">
+                AND p.river_basin = #{riverBasin}
+            </if>
+            <!-- 按上传时间范围查询（开始时间） -->
+            <if test="startTime != null and startTime != ''">
+                AND d.create_time &gt;= #{startTime}
+            </if>
+            <!-- 按上传时间范围查询（结束时间，含当天全天） -->
+            <if test="endTime != null and endTime != ''">
+                AND d.create_time &lt; DATE_ADD(#{endTime}, INTERVAL 1 DAY)
+            </if>
+            <!-- 按上传者ID精确查询 -->
+            <if test="uploadBy != null">
+                AND d.upload_by = #{uploadBy}
+            </if>
+        </where>
+        ORDER BY d.create_time DESC
+    </select>
+
+    <!-- 智能检索（语义检索）：返回所有拥有 embedding 的文档，由Java端计算余弦相似度并排序 -->
+    <select id="findAllForSemanticSearch" resultMap="docInfoResultMap">
+        SELECT
+            d.id, d.doc_title, d.description, d.category_id, d.project_id,
+            d.river_basin, d.keywords,
+            d.file_name, d.file_path, d.file_size, d.file_type,
+            d.download_count, d.audit_status, d.audit_remark,
+            d.audit_by, d.audit_time, d.upload_by,
+            d.create_time, d.update_time,
+            d.embedding,
+            c.category_name,
+            p.project_name,
+            u.real_name AS upload_by_name
+        FROM doc_info d
+        LEFT JOIN doc_category c ON d.category_id = c.id
+        LEFT JOIN dike_project  p ON d.project_id  = p.id
+        LEFT JOIN sys_user      u ON d.upload_by   = u.id
+        <where>
+            d.embedding IS NOT NULL AND d.embedding &lt;&gt; ''
+            <if test="auditStatus != null">
+                AND d.audit_status = #{auditStatus}
+            </if>
+        </where>
+    </select>
+
+    <!-- 启动时回填：查询尚未生成 embedding 的文档基本字段 -->
+    <select id="findWithoutEmbedding" resultMap="docInfoResultMap">
+        SELECT
+            d.id, d.doc_title, d.description, d.category_id, d.project_id,
+            d.river_basin, d.keywords,
+            d.file_name, d.file_path, d.file_size, d.file_type,
+            d.download_count, d.audit_status, d.audit_remark,
+            d.audit_by, d.audit_time, d.upload_by,
+            d.create_time, d.update_time,
+            c.category_name,
+            p.project_name
+        FROM doc_info d
+        LEFT JOIN doc_category c ON d.category_id = c.id
+        LEFT JOIN dike_project  p ON d.project_id  = p.id
+        WHERE d.embedding IS NULL OR d.embedding = ''
+    </select>
+
+    <!-- 更新文档语义向量 -->
+    <update id="updateEmbedding">
+        UPDATE doc_info SET embedding = #{embedding} WHERE id = #{id}
+    </update>
+
+    <!-- 新增文档 -->
+    <insert id="insert" parameterType="com.dike.doc.entity.DocInfo" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO doc_info (
+            doc_title, description, category_id, project_id,
+            river_basin, keywords,
+            file_name, file_path, file_size, file_type,
+            download_count, audit_status, upload_by,
+            create_time, update_time
+        ) VALUES (
+            #{docTitle}, #{description}, #{categoryId}, #{projectId},
+            #{riverBasin}, #{keywords},
+            #{fileName}, #{filePath}, #{fileSize}, #{fileType},
+            0, 0, #{uploadBy},
+            NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 更新文档信息 -->
+    <update id="update" parameterType="com.dike.doc.entity.DocInfo">
+        UPDATE doc_info
+        <set>
+            <if test="docTitle != null and docTitle != ''">
+                doc_title = #{docTitle},
+            </if>
+            <if test="description != null">
+                description = #{description},
+            </if>
+            <if test="categoryId != null">
+                category_id = #{categoryId},
+            </if>
+            <if test="projectId != null">
+                project_id = #{projectId},
+            </if>
+            <if test="riverBasin != null and riverBasin != ''">
+                river_basin = #{riverBasin},
+            </if>
+            <if test="keywords != null">
+                keywords = #{keywords},
+            </if>
+            <if test="fileName != null and fileName != ''">
+                file_name = #{fileName},
+            </if>
+            <if test="filePath != null and filePath != ''">
+                file_path = #{filePath},
+            </if>
+            <if test="fileSize != null">
+                file_size = #{fileSize},
+            </if>
+            <if test="fileType != null and fileType != ''">
+                file_type = #{fileType},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除文档 -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM doc_info WHERE id = #{id}
+    </delete>
+
+    <!-- 统计指定工程下的文档数量（用于删除工程前的引用检查） -->
+    <select id="countByProjectId" parameterType="java.lang.Long" resultType="int">
+        SELECT COUNT(*) FROM doc_info WHERE project_id = #{projectId}
+    </select>
+
+    <!-- 更新文档审核状态（审核通过/不通过） -->
+    <update id="updateAuditStatus">
+        UPDATE doc_info
+        SET audit_status = #{auditStatus},
+            audit_remark = #{auditRemark},
+            audit_by = #{auditBy},
+            audit_time = #{auditTime},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 文档下载次数自增1 -->
+    <update id="incrementDownloadCount" parameterType="java.lang.Long">
+        UPDATE doc_info
+        SET download_count = download_count + 1
+        WHERE id = #{id}
+    </update>
+
+    <!-- 统计文档总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM doc_info
+    </select>
+
+    <!-- 按审核状态统计文档数量 -->
+    <select id="countByAuditStatus" parameterType="java.lang.Integer" resultType="int">
+        SELECT COUNT(*) FROM doc_info WHERE audit_status = #{auditStatus}
+    </select>
+
+    <!-- 统计本月新增文档数量 -->
+    <select id="countThisMonth" resultType="int">
+        SELECT COUNT(*)
+        FROM doc_info
+        WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')
+    </select>
+
+    <!-- 按月统计最近12个月的文档上传趋势（用于折线图） -->
+    <select id="countByMonth" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(create_time, '%Y-%m') AS month,
+            COUNT(*) AS count
+        FROM doc_info
+        WHERE create_time >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+
+    <!-- 按审核状态分组统计文档数量（用于饼图） -->
+    <select id="countByAuditStatusGroup" resultType="java.util.Map">
+        SELECT
+            CASE audit_status
+                WHEN 0 THEN '待审核'
+                WHEN 1 THEN '审核通过'
+                WHEN 2 THEN '审核不通过'
+                ELSE '未知'
+            END AS name,
+            COUNT(*) AS value
+        FROM doc_info
+        GROUP BY audit_status
+    </select>
+
+    <!-- 按文件类型分组统计文档数量（用于图表） -->
+    <select id="countByFileType" resultType="java.util.Map">
+        SELECT
+            IFNULL(file_type, '未知') AS name,
+            COUNT(*) AS value
+        FROM doc_info
+        GROUP BY file_type
+        ORDER BY value DESC
+    </select>
+
+    <!-- 按所属流域分组统计文档数量（通过关联项目表，用于仪表盘） -->
+    <select id="countByRiverBasin" resultType="java.util.Map">
+        SELECT
+            IFNULL(p.river_basin, '未关联项目') AS name,
+            COUNT(d.id) AS value
+        FROM doc_info d
+        LEFT JOIN dike_project p ON d.project_id = p.id
+        GROUP BY p.river_basin
+        ORDER BY value DESC
+    </select>
+
+    <!-- 统计最近7天每天的文档上传数量（用于仪表盘柱状图/折线图） -->
+    <select id="countLast7Days" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(create_time, '%Y-%m-%d') AS date,
+            COUNT(*) AS count
+        FROM doc_info
+        WHERE create_time >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <!-- ========== 按用户维度的统计查询（用于角色化首页） ========== -->
+
+    <select id="countByUploadBy" resultType="int">
+        SELECT COUNT(*) FROM doc_info WHERE upload_by = #{userId}
+    </select>
+
+    <select id="countByUploadByAndAuditStatus" resultType="int">
+        SELECT COUNT(*) FROM doc_info WHERE upload_by = #{userId} AND audit_status = #{auditStatus}
+    </select>
+
+    <select id="countLast7DaysByUploadBy" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(create_time, '%Y-%m-%d') AS date,
+            COUNT(*) AS count
+        FROM doc_info
+        WHERE upload_by = #{userId}
+          AND create_time >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <select id="countByAuditStatusGroupByUser" resultType="java.util.Map">
+        SELECT
+            CASE audit_status
+                WHEN 0 THEN '待审核'
+                WHEN 1 THEN '审核通过'
+                WHEN 2 THEN '审核不通过'
+                ELSE '未知'
+            END AS name,
+            COUNT(*) AS value
+        FROM doc_info
+        WHERE upload_by = #{userId}
+        GROUP BY audit_status
+    </select>
+
+    <select id="findRecentByUploadBy" resultMap="docInfoResultMap">
+        <include refid="selectDocWithJoins"/>
+        WHERE d.upload_by = #{userId}
+        ORDER BY d.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findRecentPending" resultMap="docInfoResultMap">
+        <include refid="selectDocWithJoins"/>
+        WHERE d.audit_status = 0
+        ORDER BY d.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- ========== 审核员维度的统计查询 ========== -->
+
+    <select id="countAuditByUser" resultType="int">
+        SELECT COUNT(*) FROM doc_audit_record WHERE audit_by = #{auditBy}
+    </select>
+
+    <select id="countAuditByUserToday" resultType="int">
+        SELECT COUNT(*) FROM doc_audit_record
+        WHERE audit_by = #{auditBy}
+          AND DATE(create_time) = CURDATE()
+    </select>
+
+    <select id="countAuditByUserThisMonth" resultType="int">
+        SELECT COUNT(*) FROM doc_audit_record
+        WHERE audit_by = #{auditBy}
+          AND DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')
+    </select>
+
+    <select id="countLast7DaysAudit" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(create_time, '%Y-%m-%d') AS date,
+            COUNT(*) AS count
+        FROM doc_audit_record
+        WHERE audit_by = #{auditBy}
+          AND create_time >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+</mapper>

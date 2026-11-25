@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 文档分类 Mapper XML 配置文件 -->
+<!-- 该文件定义了文档分类表(doc_category)的所有SQL操作 -->
+<mapper namespace="com.dike.doc.mapper.DocCategoryMapper">
+
+    <!-- 文档分类结果映射 -->
+    <resultMap id="categoryResultMap" type="com.dike.doc.entity.DocCategory">
+        <id property="id" column="id"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="orderNum" column="order_num"/>
+        <result property="description" column="description"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <!-- 查询所有文档分类（按排序号升序，用于构建分类树结构） -->
+    <select id="findAll" resultMap="categoryResultMap">
+        SELECT id, category_name, parent_id, order_num, description,
+               create_time, update_time
+        FROM doc_category
+        ORDER BY order_num ASC
+    </select>
+
+    <!-- 根据ID查询分类信息 -->
+    <select id="findById" parameterType="java.lang.Long" resultMap="categoryResultMap">
+        SELECT id, category_name, parent_id, order_num, description,
+               create_time, update_time
+        FROM doc_category
+        WHERE id = #{id}
+    </select>
+
+    <!-- 新增文档分类 -->
+    <insert id="insert" parameterType="com.dike.doc.entity.DocCategory" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO doc_category (
+            category_name, parent_id, order_num, description,
+            create_time, update_time
+        ) VALUES (
+            #{categoryName}, #{parentId}, #{orderNum}, #{description},
+            #{createTime}, #{updateTime}
+        )
+    </insert>
+
+    <!-- 更新文档分类信息 -->
+    <update id="update" parameterType="com.dike.doc.entity.DocCategory">
+        UPDATE doc_category
+        <set>
+            <if test="categoryName != null and categoryName != ''">
+                category_name = #{categoryName},
+            </if>
+            <if test="parentId != null">
+                parent_id = #{parentId},
+            </if>
+            <if test="orderNum != null">
+                order_num = #{orderNum},
+            </if>
+            <if test="description != null">
+                description = #{description},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除文档分类 -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM doc_category WHERE id = #{id}
+    </delete>
+
+    <!-- 根据分类ID统计该分类下的文档数量（判断是否可安全删除） -->
+    <select id="countDocsByCategoryId" parameterType="java.lang.Long" resultType="int">
+        SELECT COUNT(*) FROM doc_info WHERE category_id = #{categoryId}
+    </select>
+
+    <!-- 按分类统计每个分类下的文档数量（用于仪表盘饼图展示） -->
+    <select id="countByCategory" resultType="java.util.Map">
+        SELECT
+            c.category_name AS name,
+            COUNT(d.id) AS value
+        FROM doc_category c
+        LEFT JOIN doc_info d ON c.id = d.category_id
+        GROUP BY c.id, c.category_name
+        ORDER BY value DESC
+    </select>
+
+    <!-- 统计分类总数 -->
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM doc_category
+    </select>
+
+</mapper>

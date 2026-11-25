@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 系统操作日志 Mapper XML 配置文件 -->
+<mapper namespace="com.dike.doc.mapper.SysLogMapper">
+
+    <!-- 日志结果映射 -->
+    <resultMap id="logResultMap" type="com.dike.doc.entity.SysLog">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="operation" column="operation"/>
+        <result property="method" column="method"/>
+        <result property="params" column="params"/>
+        <result property="ip" column="ip"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <!-- 新增操作日志 -->
+    <insert id="insert" parameterType="com.dike.doc.entity.SysLog" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_log (
+            user_id, username, operation, method, params, ip, create_time
+        ) VALUES (
+            #{userId}, #{username}, #{operation}, #{method}, #{params}, #{ip}, NOW()
+        )
+    </insert>
+
+    <!-- 条件查询操作日志列表 -->
+    <select id="findList" resultMap="logResultMap">
+        SELECT * FROM sys_log
+        <where>
+            <if test="username != null and username != ''">
+                AND username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <if test="operation != null and operation != ''">
+                AND operation LIKE CONCAT('%', #{operation}, '%')
+            </if>
+            <if test="startTime != null and startTime != ''">
+                AND create_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND create_time &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 统计日志总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM sys_log
+    </select>
+
+</mapper>

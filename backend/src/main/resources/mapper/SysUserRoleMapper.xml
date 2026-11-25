@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 用户角色关联 Mapper XML 配置文件 -->
+<!-- 该文件定义了用户角色关联表(sys_user_role)的所有SQL操作 -->
+<mapper namespace="com.dike.doc.mapper.SysUserRoleMapper">
+
+    <!-- 用户角色关联结果映射 -->
+    <resultMap id="userRoleResultMap" type="com.dike.doc.entity.SysUserRole">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="roleId" column="role_id"/>
+    </resultMap>
+
+    <!-- 新增用户角色关联记录 -->
+    <insert id="insert" parameterType="com.dike.doc.entity.SysUserRole" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user_role (user_id, role_id)
+        VALUES (#{userId}, #{roleId})
+    </insert>
+
+    <!-- 根据用户ID删除关联记录（更换角色前先删除旧关联） -->
+    <delete id="deleteByUserId" parameterType="java.lang.Long">
+        DELETE FROM sys_user_role WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 根据用户ID查询关联记录 -->
+    <select id="findByUserId" parameterType="java.lang.Long" resultMap="userRoleResultMap">
+        SELECT id, user_id, role_id
+        FROM sys_user_role
+        WHERE user_id = #{userId}
+    </select>
+
+</mapper>

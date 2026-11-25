@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 文档审核记录 Mapper XML 配置文件 -->
+<mapper namespace="com.dike.doc.mapper.DocAuditRecordMapper">
+
+    <!-- 审核记录结果映射（包含关联表信息） -->
+    <resultMap id="auditRecordResultMap" type="com.dike.doc.entity.DocAuditRecord">
+        <id property="id" column="id"/>
+        <result property="docId" column="doc_id"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="auditRemark" column="audit_remark"/>
+        <result property="auditBy" column="audit_by"/>
+        <result property="createTime" column="create_time"/>
+        <!-- 关联查询字段 -->
+        <result property="docTitle" column="doc_title"/>
+        <result property="auditByName" column="audit_by_name"/>
+    </resultMap>
+
+    <!-- 新增文档审核记录 -->
+    <insert id="insert" parameterType="com.dike.doc.entity.DocAuditRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO doc_audit_record (
+            doc_id, audit_status, audit_remark, audit_by, create_time
+        ) VALUES (
+            #{docId}, #{auditStatus}, #{auditRemark}, #{auditBy}, #{createTime}
+        )
+    </insert>
+
+    <!-- 条件查询审核记录列表（关联文档表和用户表） -->
+    <select id="findList" resultMap="auditRecordResultMap">
+        SELECT
+            r.id, r.doc_id, r.audit_status, r.audit_remark,
+            r.audit_by, r.create_time,
+            d.doc_title,
+            u.real_name AS audit_by_name
+        FROM doc_audit_record r
+        LEFT JOIN doc_info d ON r.doc_id = d.id
+        LEFT JOIN sys_user u ON r.audit_by = u.id
+        <where>
+            <if test="docTitle != null and docTitle != ''">
+                AND d.doc_title LIKE CONCAT('%', #{docTitle}, '%')
+            </if>
+            <if test="auditStatus != null">
+                AND r.audit_status = #{auditStatus}
+            </if>
+            <if test="auditBy != null">
+                AND r.audit_by = #{auditBy}
+            </if>
+        </where>
+        ORDER BY r.create_time DESC
+    </select>
+
+    <!-- 根据文档ID查询所有审核记录 -->
+    <select id="findByDocId" parameterType="java.lang.Long" resultMap="auditRecordResultMap">
+        SELECT
+            r.id, r.doc_id, r.audit_status, r.audit_remark,
+            r.audit_by, r.create_time,
+            d.doc_title,
+            u.real_name AS audit_by_name
+        FROM doc_audit_record r
+        LEFT JOIN doc_info d ON r.doc_id = d.id
+        LEFT JOIN sys_user u ON r.audit_by = u.id
+        WHERE r.doc_id = #{docId}
+        ORDER BY r.create_time DESC
+    </select>
+
+</mapper>

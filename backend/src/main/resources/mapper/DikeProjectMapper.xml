@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 堤防工程项目 Mapper XML 配置文件 -->
+<mapper namespace="com.dike.doc.mapper.DikeProjectMapper">
+
+    <!-- 项目结果映射 -->
+    <resultMap id="projectResultMap" type="com.dike.doc.entity.DikeProject">
+        <id property="id" column="id"/>
+        <result property="projectName" column="project_name"/>
+        <result property="riverBasin" column="river_basin"/>
+        <result property="projectGrade" column="project_grade"/>
+        <result property="projectLength" column="project_length"/>
+        <result property="buildUnit" column="build_unit"/>
+        <result property="startDate" column="start_date"/>
+        <result property="endDate" column="end_date"/>
+        <result property="status" column="status"/>
+        <result property="description" column="description"/>
+        <result property="image" column="image"/>
+        <result property="basinMap" column="basin_map"/>
+        <result property="engineeringMap" column="engineering_map"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <!-- 根据ID查询项目信息 -->
+    <select id="findById" parameterType="java.lang.Long" resultMap="projectResultMap">
+        SELECT * FROM dike_project WHERE id = #{id}
+    </select>
+
+    <!-- 条件查询项目列表 -->
+    <select id="findList" resultMap="projectResultMap">
+        SELECT * FROM dike_project
+        <where>
+            <if test="projectName != null and projectName != ''">
+                AND project_name LIKE CONCAT('%', #{projectName}, '%')
+            </if>
+            <if test="riverBasin != null and riverBasin != ''">
+                AND river_basin = #{riverBasin}
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询所有项目（用于下拉选择框） -->
+    <select id="findAll" resultMap="projectResultMap">
+        SELECT * FROM dike_project ORDER BY create_time DESC
+    </select>
+
+    <!-- 新增项目 -->
+    <insert id="insert" parameterType="com.dike.doc.entity.DikeProject" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO dike_project (
+            project_name, river_basin, project_grade, project_length,
+            build_unit, start_date, end_date, status, description,
+            image, basin_map, engineering_map, create_by, create_time, update_time
+        ) VALUES (
+            #{projectName}, #{riverBasin}, #{projectGrade}, #{projectLength},
+            #{buildUnit}, #{startDate}, #{endDate}, #{status}, #{description},
+            #{image}, #{basinMap}, #{engineeringMap}, #{createBy}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 更新项目信息 -->
+    <update id="update" parameterType="com.dike.doc.entity.DikeProject">
+        UPDATE dike_project
+        <set>
+            <if test="projectName != null and projectName != ''">
+                project_name = #{projectName},
+            </if>
+            <if test="riverBasin != null and riverBasin != ''">
+                river_basin = #{riverBasin},
+            </if>
+            <if test="projectGrade != null and projectGrade != ''">
+                project_grade = #{projectGrade},
+            </if>
+            <if test="projectLength != null">
+                project_length = #{projectLength},
+            </if>
+            <if test="buildUnit != null and buildUnit != ''">
+                build_unit = #{buildUnit},
+            </if>
+            <if test="startDate != null">
+                start_date = #{startDate},
+            </if>
+            <if test="endDate != null">
+                end_date = #{endDate},
+            </if>
+            <if test="status != null and status != ''">
+                status = #{status},
+            </if>
+            <if test="description != null">
+                description = #{description},
+            </if>
+            <if test="image != null">
+                image = #{image},
+            </if>
+            <if test="basinMap != null">
+                basin_map = #{basinMap},
+            </if>
+            <if test="engineeringMap != null">
+                engineering_map = #{engineeringMap},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除项目 -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM dike_project WHERE id = #{id}
+    </delete>
+
+    <!-- 统计项目总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM dike_project
+    </select>
+
+    <!-- 按所属流域分组统计项目数量 -->
+    <select id="countByRiverBasin" resultType="java.util.Map">
+        SELECT river_basin AS name, COUNT(*) AS value
+        FROM dike_project
+        GROUP BY river_basin
+        ORDER BY value DESC
+    </select>
+
+</mapper>

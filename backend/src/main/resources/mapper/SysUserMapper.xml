@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 系统用户 Mapper XML 配置文件 -->
+<!-- 该文件定义了系统用户表(sys_user)的所有SQL操作 -->
+<mapper namespace="com.dike.doc.mapper.SysUserMapper">
+
+    <!-- 用户结果映射（包含角色信息） -->
+    <resultMap id="userResultMap" type="com.dike.doc.entity.SysUser">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="password" column="password"/>
+        <result property="realName" column="real_name"/>
+        <result property="avatar" column="avatar"/>
+        <result property="email" column="email"/>
+        <result property="phone" column="phone"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="roleId" column="role_id"/>
+        <result property="roleName" column="role_name"/>
+    </resultMap>
+
+    <!-- 根据ID查询用户（关联角色表获取角色信息） -->
+    <select id="findById" parameterType="java.lang.Long" resultMap="userResultMap">
+        SELECT
+            u.id, u.username, u.password, u.real_name, u.avatar,
+            u.email, u.phone, u.status, u.create_time, u.update_time,
+            r.id AS role_id, r.role_name
+        FROM sys_user u
+        LEFT JOIN sys_user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        WHERE u.id = #{id}
+    </select>
+
+    <!-- 根据用户名查询用户（用于登录验证） -->
+    <select id="findByUsername" parameterType="java.lang.String" resultMap="userResultMap">
+        SELECT
+            u.id, u.username, u.password, u.real_name, u.avatar,
+            u.email, u.phone, u.status, u.create_time, u.update_time,
+            r.id AS role_id, r.role_name
+        FROM sys_user u
+        LEFT JOIN sys_user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        WHERE u.username = #{username}
+    </select>
+
+    <!-- 条件查询用户列表（支持用户名模糊、真实姓名模糊、角色ID精确筛选） -->
+    <select id="findList" resultMap="userResultMap">
+        SELECT
+            u.id, u.username, u.password, u.real_name, u.avatar,
+            u.email, u.phone, u.status, u.create_time, u.update_time,
+            r.id AS role_id, r.role_name
+        FROM sys_user u
+        LEFT JOIN sys_user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        <where>
+            <!-- 按用户名模糊查询 -->
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <!-- 按真实姓名模糊查询 -->
+            <if test="realName != null and realName != ''">
+                AND u.real_name LIKE CONCAT('%', #{realName}, '%')
+            </if>
+            <!-- 按角色ID精确筛选 -->
+            <if test="roleId != null">
+                AND r.id = #{roleId}
+            </if>
+        </where>
+        ORDER BY u.create_time DESC
+    </select>
+
+    <!-- 新增用户 -->
+    <insert id="insert" parameterType="com.dike.doc.entity.SysUser" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (
+            username, password, real_name, avatar, email,
+            phone, status, create_time, update_time
+        ) VALUES (
+            #{username}, #{password}, #{realName}, #{avatar}, #{email},
+            #{phone}, #{status}, #{createTime}, #{updateTime}
+        )
+    </insert>
+
+    <!-- 更新用户信息（仅更新非空字段，动态SQL） -->
+    <update id="update" parameterType="com.dike.doc.entity.SysUser">
+        UPDATE sys_user
+        <set>
+            <if test="username != null and username != ''">
+                username = #{username},
+            </if>
+            <if test="password != null and password != ''">
+                password = #{password},
+            </if>
+            <if test="realName != null and realName != ''">
+                real_name = #{realName},
+            </if>
+            <if test="avatar != null and avatar != ''">
+                avatar = #{avatar},
+            </if>
+            <if test="email != null and email != ''">
+                email = #{email},
+            </if>
+            <if test="phone != null and phone != ''">
+                phone = #{phone},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除用户 -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM sys_user WHERE id = #{id}
+    </delete>
+
+    <!-- 更新用户头像路径 -->
+    <update id="updateAvatar">
+        UPDATE sys_user
+        SET avatar = #{avatar}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新用户密码 -->
+    <update id="updatePassword">
+        UPDATE sys_user
+        SET password = #{password}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 统计用户总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM sys_user
+    </select>
+
+    <!-- 按角色分组统计用户数量（用于仪表盘饼图展示） -->
+    <select id="countByRole" resultType="java.util.Map">
+        SELECT
+            IFNULL(r.role_name, '未分配角色') AS name,
+            COUNT(u.id) AS value
+        FROM sys_user u
+        LEFT JOIN sys_user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        GROUP BY r.role_name
+    </select>
+
+</mapper>

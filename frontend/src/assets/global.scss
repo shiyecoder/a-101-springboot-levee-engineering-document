@@ -1,0 +1,61 @@
+/**
+ * 全局样式文件
+ * 堤防工程文档管理系统 - 统一的基础样式定义
+ */
+
+/* 清除浏览器默认的外边距和内边距，统一盒模型计算方式 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* 设置 html 和 body 占满整个视口高度 */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  /* 全局字体设置：优先使用系统默认中文字体 */
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+  font-size: 14px;
+  color: #333;
+  background-color: #f0f2f5;
+}
+
+/* Vue 应用挂载点也需要占满高度 */
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+/* 自定义 NProgress 进度条颜色 */
+#nprogress .bar {
+  background: #409eff !important;
+}
+
+/* 全局滚动条美化 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #c0c4cc;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background-color: #f5f7fa;
+}
+
+/* 全局链接样式 */
+a {
+  color: #409eff;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
